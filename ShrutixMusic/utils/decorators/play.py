@@ -2,9 +2,12 @@ import asyncio
 
 from pyrogram.enums import ChatMemberStatus
 from pyrogram.errors import (
+    ChannelInvalid,
+    ChannelPrivate,
     ChatAdminRequired,
-    RPCError,
     InviteRequestSent,
+    PeerIdInvalid,
+    RPCError,
     UserAlreadyParticipant,
     UserNotParticipant,
 )
@@ -36,6 +39,29 @@ def _write_forbidden(error, chat_id):
     )
     return True
 
+
+
+async def _prime_peer(userbot):
+    username = getattr(userbot, "username", None)
+    if not username:
+        return
+    try:
+        await nand.get_users(username)
+    except Exception:
+        pass
+
+
+async def _assistant_member(userbot, chat_id):
+    for attempt in range(2):
+        try:
+            return await nand.get_chat_member(chat_id, userbot.id)
+        except (PeerIdInvalid, KeyError):
+            if attempt == 0:
+                await _prime_peer(userbot)
+    try:
+        return await userbot.get_chat_member(chat_id, "me")
+    except (PeerIdInvalid, KeyError, ChannelInvalid, ChannelPrivate):
+        raise UserNotParticipant()
 
 
 def PlayWrapper(command):
@@ -127,7 +153,7 @@ def PlayWrapper(command):
             userbot = await get_assistant(chat_id)
             try:
                 try:
-                    get = await nand.get_chat_member(chat_id, userbot.id)
+                    get = await _assistant_member(userbot, chat_id)
                 except ChatAdminRequired:
                     return await message.reply_text(_["call_1"])
                 if (

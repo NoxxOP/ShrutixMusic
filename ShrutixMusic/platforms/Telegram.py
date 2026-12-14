@@ -8,6 +8,7 @@ from pyrogram.types import InlineKeyboardButton, InlineKeyboardMarkup, Voice
 
 import config
 from ShrutixMusic import nand
+from ShrutixMusic.core.storage import discard_file, ensure_space, is_enospc, reclaim
 from ShrutixMusic.utils.formatters import (
     check_duration,
     convert_bytes,
@@ -16,6 +17,15 @@ from ShrutixMusic.utils.formatters import (
 )
 
 LOGGER = logging.getLogger(__name__)
+
+
+def _expected_size(message):
+    for attr in ("audio", "voice", "video", "document"):
+        media = getattr(message, attr, None)
+        size = getattr(media, "file_size", None)
+        if size:
+            return int(size)
+    return 0
 
 
 class TeleAPI:
@@ -152,6 +162,17 @@ class TeleAPI:
                             except:
                                 pass
 
+            loop = asyncio.get_running_loop()
+            if not await loop.run_in_executor(
+                None, ensure_space, _expected_size(message.reply_to_message)
+            ):
+                LOGGER.error("Not enough free disk space for the Telegram download")
+                try:
+                    await mystic.edit_text(_["tg_3"])
+                except Exception:
+                    await nand.send_message(message.chat.id, _["tg_3"])
+                return False
+
             speed_counter[message.id] = time.time()
             try:
                 await nand.download_media(
@@ -167,8 +188,11 @@ class TeleAPI:
                     elapsed = "0 sᴇᴄᴏɴᴅs"
                 await mystic.edit_text(_["tg_2"].format(elapsed))
                 return True
-            except Exception:
+            except Exception as exc:
                 LOGGER.exception("Telegram media download failed")
+                discard_file(fname)
+                if is_enospc(exc):
+                    await loop.run_in_executor(None, reclaim)
                 try:
                     await mystic.edit_text(_["tg_3"])
                 except Exception:

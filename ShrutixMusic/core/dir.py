@@ -1,6 +1,7 @@
 import os
 
 from ..logging import LOGGER
+from .storage import WORK_DIRS, cleanup, repair_sessions
 
 
 def dirr():
@@ -12,9 +13,10 @@ def dirr():
         elif file.endswith(".png"):
             os.remove(file)
 
-    if "downloads" not in os.listdir():
-        os.mkdir("downloads")
-    if "cache" not in os.listdir():
-        os.mkdir("cache")
+    for name in WORK_DIRS:
+        os.makedirs(name, exist_ok=True)
+
+    repair_sessions()
+    cleanup(startup=True)
 
     LOGGER(__name__).info("Directories Updated.")

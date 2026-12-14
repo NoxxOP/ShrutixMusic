@@ -1,6 +1,6 @@
 import os
 import sys
-if sys.platform != "win32" and os.getenv("USE_UVLOOP", "1") != "0":
+if sys.platform != "win32" and os.getenv("USE_UVLOOP", "0") == "1":
     import uvloop
     uvloop.install()
 

@@ -8,7 +8,9 @@ from pyrogram.types import Message
 from py_yt import VideosSearch, Playlist
 import aiohttp
 import time
+from uuid import uuid4
 
+from ShrutixMusic.core.storage import ensure_space, free_bytes, is_enospc, reclaim
 from ShrutixMusic.core.error_logger import (
     format_report,
     key_state,
@@ -22,6 +24,13 @@ API_URL = os.environ.get("SHRUTI_API_URL", "https://api.shrutibots.in")
 API_KEY = os.environ.get("SHRUTI_API_KEY", "YOUR_API_KEY")  ## Get This API KEY FROM https://dash.shrutibots.in                                                    
 
 DOWNLOAD_DIR = "downloads"
+
+
+def _remove_quietly(path):
+    try:
+        os.remove(path)
+    except OSError:
+        pass
 
 
 def _env_dir(name: str) -> str:
@@ -89,6 +98,8 @@ async def _download_media(link: str, kind: str, timeout: int) -> str:
     if os.path.exists(file_path) and os.path.getsize(file_path) > 0:
         return file_path
 
+    temp_path = f"{file_path}.{uuid4().hex[:8]}.part"
+    expected = 0
     request_url = f"{API_URL}/download"
     params = {"url": video_id, "type": kind, "api_key": API_KEY}
     report = {
@@ -127,13 +138,36 @@ async def _download_media(link: str, kind: str, timeout: int) -> str:
                     found = _find_external(external, video_id, extensions, resp)
                     if found:
                         return found
-                with open(file_path, "wb") as f:
-                    async for chunk in resp.content.iter_chunked(131072):
-                        f.write(chunk)
-        size = os.path.getsize(file_path) if os.path.exists(file_path) else 0
-        if size > 0:
+                content_type = (resp.headers.get("Content-Type") or "").lower()
+                if "json" in content_type or "text/html" in content_type:
+                    report["reason"] = "API returned a non-media response"
+                    report["response_body"] = (await resp.text(errors="replace"))[:500]
+                    report["elapsed"] = f"{time.monotonic() - started:.2f}s"
+                    remember_failure(video_id, report)
+                    return None
+                if not resp.headers.get("Content-Encoding"):
+                    expected = resp.content_length or 0
+                loop = asyncio.get_running_loop()
+                if not await loop.run_in_executor(None, ensure_space, expected):
+                    report["reason"] = "Not enough free disk space for the download"
+                    report["free_bytes"] = free_bytes()
+                    report["elapsed"] = f"{time.monotonic() - started:.2f}s"
+                    remember_failure(video_id, report)
+                    return None
+                try:
+                    with open(temp_path, "wb") as f:
+                        async for chunk in resp.content.iter_chunked(131072):
+                            f.write(chunk)
+                except BaseException:
+                    _remove_quietly(temp_path)
+                    raise
+        size = os.path.getsize(temp_path) if os.path.exists(temp_path) else 0
+        if size > 0 and (not expected or size == expected):
+            os.replace(temp_path, file_path)
             return file_path
-        report["reason"] = "API replied 200 but the downloaded file is empty or missing"
+        _remove_quietly(temp_path)
+        report["reason"] = "API replied 200 but the downloaded file is empty, incomplete or missing"
+        report["expected_size"] = expected
         report["file_size"] = size
         report["elapsed"] = f"{time.monotonic() - started:.2f}s"
         remember_failure(video_id, report)
@@ -147,16 +181,14 @@ async def _download_media(link: str, kind: str, timeout: int) -> str:
     except OSError as e:
         report["reason"] = "Filesystem error while saving the download"
         report["exception"] = f"{type(e).__name__}: {e}"
+        if is_enospc(e):
+            await asyncio.get_running_loop().run_in_executor(None, reclaim)
     except Exception as e:
         report["reason"] = "Unexpected error during download"
         report["exception"] = f"{type(e).__name__}: {e}"
     report["elapsed"] = f"{time.monotonic() - started:.2f}s"
     remember_failure(video_id, report)
-    if os.path.exists(file_path):
-        try:
-            os.remove(file_path)
-        except OSError:
-            pass
+    _remove_quietly(temp_path)
     return None
 
 

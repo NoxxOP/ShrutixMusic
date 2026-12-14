@@ -134,9 +134,22 @@ def check_duration(file_path):
         file_path,
     ]
 
-    pipe = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-    out, err = pipe.communicate()
-    _json = json.loads(out)
+    pipe = subprocess.Popen(
+        command,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+    )
+    try:
+        out, err = pipe.communicate(timeout=30)
+    except subprocess.TimeoutExpired:
+        pipe.kill()
+        pipe.communicate()
+        return "Unknown"
+    try:
+        _json = json.loads(out)
+    except ValueError:
+        return "Unknown"
 
     if "format" in _json:
         if "duration" in _json["format"]:
