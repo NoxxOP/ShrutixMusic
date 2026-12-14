@@ -8,8 +8,10 @@ from pyrogram.types import Message
 from py_yt import VideosSearch, Playlist
 import aiohttp
 import time
+from urllib.parse import urlencode
 from uuid import uuid4
 
+from ShrutixMusic.logging import LOGGER
 from ShrutixMusic.core.storage import ensure_space, free_bytes, is_enospc, reclaim
 from ShrutixMusic.core.error_logger import (
     format_report,
@@ -75,7 +77,54 @@ def time_to_seconds(time):
     return sum(int(x) * 60 ** i for i, x in enumerate(reversed(stringt.split(":"))))
 
 
-async def _download_media(link: str, kind: str, timeout: int) -> str:
+LIVE_PROBE_TIMEOUT = int(os.environ.get("SHRUTI_LIVE_PROBE_TIMEOUT", "45"))
+
+
+async def _live_url(video_id: str, kind: str):
+    if API_KEY in ("", "YOUR_API_KEY"):
+        return None
+    params = {"type": kind, "api_key": API_KEY}
+    url = f"{API_URL}/stream/live/{video_id}"
+    started = time.monotonic()
+
+    async def _probe():
+        async with aiohttp.ClientSession() as session:
+            async with session.get(
+                url,
+                params=params,
+                timeout=aiohttp.ClientTimeout(total=None, sock_connect=10),
+            ) as resp:
+                if resp.status != 200:
+                    body = (await resp.text(errors="replace"))[:200]
+                    return f"HTTP {resp.status}: {body}"
+                content_type = (resp.headers.get("Content-Type") or "").lower()
+                if "json" in content_type or "text/html" in content_type:
+                    return f"non-media response ({content_type})"
+                first = await resp.content.readany()
+                if not first:
+                    return "empty stream"
+                return None
+
+    try:
+        problem = await asyncio.wait_for(_probe(), LIVE_PROBE_TIMEOUT)
+    except asyncio.TimeoutError:
+        problem = f"no first byte within {LIVE_PROBE_TIMEOUT}s"
+    except Exception as e:
+        problem = f"{type(e).__name__}: {e}"
+
+    if problem:
+        LOGGER(__name__).warning(
+            "Live stream unavailable for %s [%s] after %.1fs (%s), falling back to download",
+            video_id,
+            kind,
+            time.monotonic() - started,
+            problem,
+        )
+        return None
+    return f"{url}?{urlencode(params)}"
+
+
+async def _download_media(link: str, kind: str, timeout: int, allow_live: bool = False) -> str:
     video_id = link.split("v=")[-1].split("&")[0] if "v=" in link else link
     if not video_id or len(video_id) < 3:
         remember_failure(
@@ -97,6 +146,11 @@ async def _download_media(link: str, kind: str, timeout: int) -> str:
     file_path = os.path.join(DOWNLOAD_DIR, f"{video_id}.{'mp3' if is_audio else 'mp4'}")
     if os.path.exists(file_path) and os.path.getsize(file_path) > 0:
         return file_path
+
+    if allow_live:
+        live = await _live_url(video_id, kind)
+        if live:
+            return live
 
     temp_path = f"{file_path}.{uuid4().hex[:8]}.part"
     expected = 0
@@ -192,12 +246,12 @@ async def _download_media(link: str, kind: str, timeout: int) -> str:
     return None
 
 
-async def download_song(link: str) -> str:
-    return await _download_media(link, "audio", 300)
+async def download_song(link: str, allow_live: bool = False) -> str:
+    return await _download_media(link, "audio", 300, allow_live)
 
 
-async def download_video(link: str) -> str:
-    return await _download_media(link, "video", 600)
+async def download_video(link: str, allow_live: bool = False) -> str:
+    return await _download_media(link, "video", 600, allow_live)
 
 
 AUTOPLAY_REQUEST_TIMEOUT = 20
@@ -345,7 +399,7 @@ class YouTubeAPI:
         if "&" in link:
             link = link.split("&")[0]
         try:
-            downloaded_file = await download_video(link)
+            downloaded_file = await download_video(link, allow_live=True)
             if downloaded_file:
                 return 1, downloaded_file
             return 0, "Video download failed"
@@ -446,11 +500,12 @@ class YouTubeAPI:
     ) -> str:
         if videoid:
             link = self.base + link
+        allow_live = mystic is not None and not songaudio and not songvideo
         try:
             if video:
-                downloaded_file = await download_video(link)
+                downloaded_file = await download_video(link, allow_live)
             else:
-                downloaded_file = await download_song(link)
+                downloaded_file = await download_song(link, allow_live)
             if downloaded_file:
                 return downloaded_file, True
             return None, False
