@@ -11,7 +11,7 @@ motor
 pillow
 psutil
 py-tgcalls==2.3.3
-kurigram>=2.2.26
+kurigram>=2.2.28
 pykeyboard
 python-dotenv
 pyyaml
