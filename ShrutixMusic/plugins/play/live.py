@@ -4,6 +4,7 @@ from ShrutixMusic import YouTube, nand
 from ShrutixMusic.core.error_logger import report_play_error
 from ShrutixMusic.utils.channelplay import get_channeplayCB
 from ShrutixMusic.utils.decorators.language import languageCB
+from ShrutixMusic.utils.formatters import searching_text
 from ShrutixMusic.utils.stream.stream import stream
 from config import BANNED_USERS
 
@@ -30,9 +31,7 @@ async def play_live_stream(client, CallbackQuery, _):
         await CallbackQuery.answer()
     except:
         pass
-    mystic = await CallbackQuery.message.reply_text(
-        _["play_2"].format(channel) if channel else _["play_1"]
-    )
+    mystic = await CallbackQuery.message.reply_text(searching_text(_, channel))
     try:
         details, track_id = await YouTube.track(vidid, True)
     except:

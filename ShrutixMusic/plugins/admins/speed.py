@@ -1,14 +1,15 @@
 from pyrogram import filters
 from pyrogram.types import Message
 
-from ShrutixMusic import nand
+from ShrutixMusic import YouTube, nand
+from ShrutixMusic.core.mediacheck import is_remote
 from ShrutixMusic.core.call import Shruti
 from ShrutixMusic.misc import SUDOERS, db
 from ShrutixMusic.utils import AdminRightsCheck
 from ShrutixMusic.utils.database import is_active_chat, is_nonadmin_chat
 from ShrutixMusic.utils.decorators.language import languageCB
 from ShrutixMusic.utils.inline import close_markup, speed_markup
-from config import BANNED_USERS, adminlist
+from config import BANNED_USERS, adminlist, autoclean
 
 checker = []
 
@@ -27,7 +28,7 @@ async def playback(cli, message: Message, _, chat_id):
     if duration_seconds == 0:
         return await message.reply_text(_["admin_27"])
     file_path = playing[0]["file"]
-    if "downloads" not in file_path:
+    if "downloads" not in file_path and not is_remote(file_path):
         return await message.reply_text(_["admin_27"])
     upl = speed_markup(_, chat_id)
     return await message.reply_text(
@@ -61,7 +62,7 @@ async def del_back_playlist(client, CallbackQuery, _):
     if duration_seconds == 0:
         return await CallbackQuery.answer(_["admin_27"], show_alert=True)
     file_path = playing[0]["file"]
-    if "downloads" not in file_path:
+    if "downloads" not in file_path and not is_remote(file_path):
         return await CallbackQuery.answer(_["admin_27"], show_alert=True)
     checkspeed = (playing[0]).get("speed")
     if checkspeed:
@@ -94,6 +95,20 @@ async def del_back_playlist(client, CallbackQuery, _):
         text=_["admin_32"].format(CallbackQuery.from_user.mention),
     )
     try:
+        if is_remote(file_path):
+            local = await YouTube.local(
+                playing[0]["vidid"], str(playing[0]["streamtype"]) == "video"
+            )
+            if not local:
+                raise RuntimeError("local copy unavailable")
+            if str(playing[0]["file"]) == str(file_path):
+                playing[0]["file"] = local
+                try:
+                    autoclean.remove(file_path)
+                except ValueError:
+                    pass
+                autoclean.append(local)
+            file_path = local
         await Shruti.speedup_stream(
             chat_id,
             file_path,

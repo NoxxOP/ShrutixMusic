@@ -64,6 +64,32 @@ async def _assistant_member(userbot, chat_id):
         raise UserNotParticipant()
 
 
+PENDING_TRACKS = {}
+
+
+async def _silent_delete(message):
+    try:
+        await message.delete()
+    except Exception:
+        pass
+
+
+async def _track_then_prefetch(source, video, prefetch):
+    result = await YouTube.track(source)
+    if prefetch:
+        YouTube.prefetch(result[1], video)
+    return result
+
+
+def _drop_pending(key):
+    PENDING_TRACKS.pop(key, None)
+
+
+def _consume(task):
+    if not task.cancelled():
+        task.exception()
+
+
 def PlayWrapper(command):
     async def run(client, message):
         language = await get_lang(message.chat.id)
@@ -87,10 +113,7 @@ def PlayWrapper(command):
                     text=f"{nand.mention} ɪs ᴜɴᴅᴇʀ ᴍᴀɪɴᴛᴇɴᴀɴᴄᴇ, ᴠɪsɪᴛ <a href={SUPPORT_CHAT}>sᴜᴘᴘᴏʀᴛ ᴄʜᴀᴛ</a> ғᴏʀ ᴋɴᴏᴡɪɴɢ ᴛʜᴇ ʀᴇᴀsᴏɴ.",
                 )
 
-        try:
-            await message.delete()
-        except:
-            pass
+        asyncio.ensure_future(_silent_delete(message))
 
         audio_telegram = (
             (message.reply_to_message.audio or message.reply_to_message.voice)
@@ -103,6 +126,37 @@ def PlayWrapper(command):
             else None
         )
         url = await YouTube.url(message)
+        if (
+            url
+            and message.command[0][0] != "c"
+            and "playlist" not in url
+            and not await is_active_chat(message.chat.id)
+        ):
+            YouTube.prefetch(url, message.command[0][0] == "v")
+        if audio_telegram is None and video_telegram is None:
+            source = None
+            if url:
+                if "playlist" not in url and await YouTube.exists(url):
+                    source = url
+            else:
+                parts = (message.text or "").split(None, 1)
+                if len(parts) > 1:
+                    source = parts[1]
+                    if "-v" in source:
+                        source = source.replace("-v", "")
+            if source:
+                key = (message.chat.id, message.id)
+                should_prefetch = message.command[0][0] != "c" and not await is_active_chat(
+                    message.chat.id
+                )
+                task = asyncio.ensure_future(
+                    _track_then_prefetch(
+                        source, message.command[0][0] == "v", should_prefetch
+                    )
+                )
+                task.add_done_callback(_consume)
+                PENDING_TRACKS[key] = task
+                asyncio.get_running_loop().call_later(120, _drop_pending, key)
         if audio_telegram is None and video_telegram is None and url is None:
             if len(message.command) < 2:
                 if "stream" in message.command:

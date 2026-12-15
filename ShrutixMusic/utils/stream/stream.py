@@ -22,10 +22,10 @@ from ShrutixMusic.utils.stream.queue import put_queue, put_queue_index
 from ShrutixMusic.utils.thumbnails import get_thumb
 
 
-async def _fetch(_, chat_id, vidid, mystic, video):
+async def _fetch(_, chat_id, vidid, mystic, video, live=True):
     status = True if video else None
     task = asyncio.ensure_future(
-        YouTube.download(vidid, mystic, videoid=True, video=status)
+        YouTube.download(vidid, mystic, videoid=True, video=status, live=live)
     )
     task_error = None
     try:
@@ -209,12 +209,11 @@ async def _stream(
         duration_min = result["duration_min"]
         thumbnail = result["thumb"]
         status = True if video else None
-        thumb_task = (
-            None
-            if await is_active_chat(chat_id)
-            else asyncio.ensure_future(get_thumb(vidid))
+        already_active = await is_active_chat(chat_id)
+        thumb_task = None if already_active else asyncio.ensure_future(get_thumb(vidid))
+        file_path, direct = await _fetch(
+            _, chat_id, vidid, mystic, video, live=not already_active
         )
-        file_path, direct = await _fetch(_, chat_id, vidid, mystic, video)
         async with Shruti.chat_lock(chat_id):
             if await is_active_chat(chat_id):
                 await put_queue(

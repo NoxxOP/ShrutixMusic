@@ -1,4 +1,5 @@
                                   
+import html
 import json
 import re
 import subprocess
@@ -119,6 +120,17 @@ def speed_converter(seconds, speed):
 
 
 async def with_autoplay_status(text: str, chat_id: int) -> str:
+    return text
+
+
+def searching_text(_, channel=None, query=None):
+    text = _["play_2"].format(channel) if channel else _["play_1"]
+    if query:
+        query = " ".join(str(query).replace("-v", " ").split())
+        if query:
+            if len(query) > 60:
+                query = query[:57] + "..."
+            text += f"\n\n<b>»</b> <code>{html.escape(query)}</code>"
     return text
 
 

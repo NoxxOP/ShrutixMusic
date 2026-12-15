@@ -78,6 +78,9 @@ def time_to_seconds(time):
 
 
 LIVE_PROBE_TIMEOUT = int(os.environ.get("SHRUTI_LIVE_PROBE_TIMEOUT", "45"))
+LIVE_TASK_TTL = 90
+_ID_RE = re.compile(r"(?:v=|youtu\.be/|shorts/|embed/|live/)([A-Za-z0-9_-]{11})")
+_live_tasks = {}
 
 
 async def _live_url(video_id: str, kind: str):
@@ -121,7 +124,63 @@ async def _live_url(video_id: str, kind: str):
             problem,
         )
         return None
+    LOGGER(__name__).info(
+        "Live stream ready for %s [%s] in %.2fs", video_id, kind, time.monotonic() - started
+    )
     return f"{url}?{urlencode(params)}"
+
+
+def _live_task(video_id: str, kind: str):
+    now = time.monotonic()
+    for key in [
+        key
+        for key, (created, task) in _live_tasks.items()
+        if task.done() and now - created > LIVE_TASK_TTL
+    ]:
+        _live_tasks.pop(key, None)
+    entry = _live_tasks.get((video_id, kind))
+    if entry:
+        return entry[1]
+    task = asyncio.ensure_future(_live_url(video_id, kind))
+    _live_tasks[(video_id, kind)] = (now, task)
+    return task
+
+
+def _extract_id(source):
+    text = str(source or "").strip()
+    match = _ID_RE.search(text)
+    if match:
+        return match.group(1)
+    if re.fullmatch(r"[A-Za-z0-9_-]{11}", text):
+        return text
+    return None
+
+
+def _cached_path(video_id: str, kind: str):
+    is_audio = kind == "audio"
+    external = AUDIO_DOWNLOAD_PATH if is_audio else VIDEO_DOWNLOAD_PATH
+    extensions = AUDIO_EXTENSIONS if is_audio else VIDEO_EXTENSIONS
+    if external:
+        found = _find_external(external, video_id, extensions)
+        if found:
+            return found
+    path = os.path.join(DOWNLOAD_DIR, f"{video_id}.{'mp3' if is_audio else 'mp4'}")
+    if os.path.exists(path) and os.path.getsize(path) > 0:
+        return path
+    return None
+
+
+def prefetch_live(source, video=False):
+    video_id = _extract_id(source)
+    if not video_id or API_KEY in ("", "YOUR_API_KEY"):
+        return
+    kind = "video" if video else "audio"
+    if _cached_path(video_id, kind):
+        return
+    try:
+        _live_task(video_id, kind)
+    except RuntimeError:
+        return
 
 
 async def _download_media(link: str, kind: str, timeout: int, allow_live: bool = False) -> str:
@@ -148,7 +207,7 @@ async def _download_media(link: str, kind: str, timeout: int, allow_live: bool =
         return file_path
 
     if allow_live:
-        live = await _live_url(video_id, kind)
+        live = await asyncio.shield(_live_task(video_id, kind))
         if live:
             return live
 
@@ -406,6 +465,18 @@ class YouTubeAPI:
         except Exception as e:
             return 0, f"Video download error: {e}"
 
+    def prefetch(self, source, video=False):
+        prefetch_live(source, video)
+
+    async def local(self, vidid: str, video: bool = False):
+        link = self.base + vidid
+        try:
+            if video:
+                return await download_video(link, allow_live=False)
+            return await download_song(link, allow_live=False)
+        except Exception:
+            return None
+
     async def playlist(self, link, limit, user_id, videoid: Union[bool, str] = None):
         if videoid:
             link = self.listbase + link
@@ -497,10 +568,14 @@ class YouTubeAPI:
         songvideo: Union[bool, str] = None,
         format_id: Union[bool, str] = None,
         title: Union[bool, str] = None,
+        live: Union[bool, None] = None,
     ) -> str:
         if videoid:
             link = self.base + link
-        allow_live = mystic is not None and not songaudio and not songvideo
+        if live is None:
+            allow_live = mystic is not None and not songaudio and not songvideo
+        else:
+            allow_live = bool(live)
         try:
             if video:
                 downloaded_file = await download_video(link, allow_live)

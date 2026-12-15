@@ -3,6 +3,7 @@ from pyrogram.types import Message
 
 from ShrutixMusic import YouTube, nand
 from ShrutixMusic.core.call import Shruti
+from ShrutixMusic.core.mediacheck import is_remote
 from ShrutixMusic.misc import db
 from ShrutixMusic.utils import AdminRightsCheck, seconds_to_min
 from ShrutixMusic.utils.inline import close_markup
@@ -46,10 +47,12 @@ async def seek_comm(cli, message: Message, _, chat_id):
             )
         to_seek = duration_played + duration_to_skip + 1
     mystic = await message.reply_text(_["admin_24"])
-    if "vid_" in file_path:
-        n, file_path = await YouTube.video(playing[0]["vidid"], True)
-        if n == 0:
-            return await message.reply_text(_["admin_22"])
+    if "vid_" in file_path or is_remote(file_path):
+        file_path = await YouTube.local(
+            playing[0]["vidid"], str(playing[0]["streamtype"]) == "video"
+        )
+        if not file_path:
+            return await mystic.edit_text(_["admin_22"])
     check = (playing[0]).get("speed_path")
     if check:
         file_path = check

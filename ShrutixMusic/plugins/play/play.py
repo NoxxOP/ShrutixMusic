@@ -12,8 +12,8 @@ from ShrutixMusic.core.error_logger import report_play_error
 from ShrutixMusic.utils import seconds_to_min, time_to_seconds
 from ShrutixMusic.utils.channelplay import get_channeplayCB
 from ShrutixMusic.utils.decorators.language import languageCB
-from ShrutixMusic.utils.decorators.play import PlayWrapper
-from ShrutixMusic.utils.formatters import formats
+from ShrutixMusic.utils.decorators.play import PENDING_TRACKS, PlayWrapper
+from ShrutixMusic.utils.formatters import formats, searching_text
 from ShrutixMusic.utils.inline import (
     botplaylist_markup,
     livestream_markup,
@@ -101,8 +101,10 @@ async def _play_flow(
     url,
     fplay,
 ):
+    track_task = PENDING_TRACKS.pop((message.chat.id, message.id), None)
+    query_parts = (message.text or "").split(None, 1)
     mystic = await message.reply_text(
-        _["play_2"].format(channel) if channel else _["play_1"]
+        searching_text(_, channel, query_parts[1] if len(query_parts) > 1 else None)
     )
     plist_id = None
     slider = None
@@ -220,7 +222,7 @@ async def _play_flow(
                 cap = _["play_9"]
             else:
                 try:
-                    details, track_id = await YouTube.track(url)
+                    details, track_id = await (track_task or YouTube.track(url))
                 except Exception as e:
                     await report_play_error("Query processing failed (play_3)", mystic, e)
                     return await mystic.edit_text(_["play_3"])
@@ -377,7 +379,7 @@ async def _play_flow(
         if "-v" in query:
             query = query.replace("-v", "")
         try:
-            details, track_id = await YouTube.track(query)
+            details, track_id = await (track_task or YouTube.track(query))
         except Exception as e:
             await report_play_error("Query processing failed (play_3)", mystic, e)
             return await mystic.edit_text(_["play_3"])
@@ -508,9 +510,7 @@ async def play_music(client, CallbackQuery, _):
 async def _play_music_flow(
     _, CallbackQuery, vidid, mode, cplay, fplay, chat_id, channel, user_name
 ):
-    mystic = await CallbackQuery.message.reply_text(
-        _["play_2"].format(channel) if channel else _["play_1"]
-    )
+    mystic = await CallbackQuery.message.reply_text(searching_text(_, channel))
     try:
         details, track_id = await YouTube.track(vidid, True)
     except Exception as e:
@@ -594,9 +594,7 @@ async def play_playlists_command(client, CallbackQuery, _):
         await CallbackQuery.answer()
     except:
         pass
-    mystic = await CallbackQuery.message.reply_text(
-        _["play_2"].format(channel) if channel else _["play_1"]
-    )
+    mystic = await CallbackQuery.message.reply_text(searching_text(_, channel))
     videoid = lyrical.get(videoid)
     video = True if mode == "v" else None
     ffplay = True if fplay == "f" else None
