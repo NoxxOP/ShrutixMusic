@@ -3,7 +3,7 @@ from typing import Union
 from pyrogram.types import InlineKeyboardButton
 
 
-def setting_markup(_):
+def setting_markup(_, thumb=True):
     buttons = [
         [
             InlineKeyboardButton(text=_["ST_B_1"], callback_data="AU"),
@@ -14,6 +14,12 @@ def setting_markup(_):
         ],
         [
             InlineKeyboardButton(text=_["ST_B_4"], callback_data="VM"),
+        ],
+        [
+            InlineKeyboardButton(
+                text=_["ST_THUMB_ON"] if thumb else _["ST_THUMB_OFF"],
+                callback_data="THUMBTOGGLE",
+            ),
         ],
         [
             InlineKeyboardButton(text=_["CLOSE_BUTTON"], callback_data="close"),

@@ -17,6 +17,7 @@ from ShrutixMusic.utils.database import (
     get_playtype,
     get_upvote_count,
     is_nonadmin_chat,
+    is_thumb_enabled,
     is_skipmode,
     remove_nonadmin_chat,
     set_playmode,
@@ -42,7 +43,7 @@ from config import BANNED_USERS, OWNER_ID
 )
 @language
 async def settings_mar(client, message: Message, _):
-    buttons = setting_markup(_)
+    buttons = setting_markup(_, await is_thumb_enabled(message.chat.id))
     await message.reply_text(
         _["setting_1"].format(nand.mention, message.chat.id, message.chat.title),
         reply_markup=InlineKeyboardMarkup(buttons),
@@ -56,7 +57,7 @@ async def settings_cb(client, CallbackQuery, _):
         await CallbackQuery.answer(_["set_cb_5"])
     except:
         pass
-    buttons = setting_markup(_)
+    buttons = setting_markup(_, await is_thumb_enabled(CallbackQuery.message.chat.id))
     return await CallbackQuery.edit_message_text(
         _["setting_1"].format(
             nand.mention,
@@ -83,7 +84,9 @@ async def settings_back_markup(client, CallbackQuery: CallbackQuery, _):
             reply_markup=InlineKeyboardMarkup(buttons),
         )
     else:
-        buttons = setting_markup(_)
+        buttons = setting_markup(
+            _, await is_thumb_enabled(CallbackQuery.message.chat.id)
+        )
         return await CallbackQuery.edit_message_reply_markup(
             reply_markup=InlineKeyboardMarkup(buttons)
         )

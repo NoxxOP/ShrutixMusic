@@ -256,7 +256,7 @@ async def try_autoplay(chat_id, popped) -> bool:
         img,
         _["stream_1"].format(
             f"https://t.me/{nand.username}?start=info_{next_id}",
-            title[:23],
+            title,
             duration_min,
             "Autoplay",
         ),

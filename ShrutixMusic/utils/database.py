@@ -21,6 +21,7 @@ playmodedb = mongodb.playmode
 playtypedb = mongodb.playtypedb
 skipdb = mongodb.skipmode
 autoplaydb = mongodb.autoplay
+thumboffdb = mongodb.thumboff
 sudoersdb = mongodb.sudoers
 usersdb = mongodb.tgusersdb
 
@@ -39,6 +40,7 @@ playmode = {}
 playtype = {}
 skipmode = {}
 autoplay = {}
+thumboff = {}
 
 
 async def get_assistant_number(chat_id: int) -> str:
@@ -204,6 +206,30 @@ async def autoplay_off(chat_id: int):
     user = await autoplaydb.find_one({"chat_id": chat_id})
     if user:
         await autoplaydb.delete_one({"chat_id": chat_id})
+
+
+async def is_thumb_enabled(chat_id: int) -> bool:
+    cached = thumboff.get(chat_id)
+    if cached is not None:
+        return not cached
+    try:
+        doc = await thumboffdb.find_one({"chat_id": chat_id})
+    except Exception:
+        return True
+    thumboff[chat_id] = bool(doc)
+    return not doc
+
+
+async def thumb_off(chat_id: int):
+    await thumboffdb.update_one(
+        {"chat_id": chat_id}, {"$set": {"chat_id": chat_id}}, upsert=True
+    )
+    thumboff[chat_id] = True
+
+
+async def thumb_on(chat_id: int):
+    await thumboffdb.delete_one({"chat_id": chat_id})
+    thumboff[chat_id] = False
 
 
 async def get_upvote_count(chat_id: int) -> int:

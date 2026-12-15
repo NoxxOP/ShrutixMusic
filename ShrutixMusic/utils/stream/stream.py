@@ -9,7 +9,11 @@ from ShrutixMusic import Carbon, YouTube, nand
 from ShrutixMusic.core.call import Shruti
 from ShrutixMusic.core.error_logger import format_report, pop_failure, send_log
 from ShrutixMusic.misc import db
-from ShrutixMusic.utils.database import add_active_video_chat, is_active_chat
+from ShrutixMusic.utils.database import (
+    add_active_video_chat,
+    is_active_chat,
+    is_thumb_enabled,
+)
 from ShrutixMusic.utils.exceptions import AssistantErr
 from ShrutixMusic.utils.inline import close_markup
 from ShrutixMusic.utils.pastebin import ShrutiBin
@@ -210,7 +214,12 @@ async def _stream(
         thumbnail = result["thumb"]
         status = True if video else None
         already_active = await is_active_chat(chat_id)
-        thumb_task = None if already_active else asyncio.ensure_future(get_thumb(vidid))
+        thumb_on = await is_thumb_enabled(original_chat_id)
+        thumb_task = (
+            None
+            if already_active or not thumb_on
+            else asyncio.ensure_future(get_thumb(vidid))
+        )
         file_path, direct = await _fetch(
             _, chat_id, vidid, mystic, video, live=not already_active
         )
@@ -252,7 +261,11 @@ async def _stream(
                     "video" if video else "audio",
                     forceplay=forceplay,
                 )
-                img = await (thumb_task if thumb_task else get_thumb(vidid))
+                img = (
+                    await (thumb_task if thumb_task else get_thumb(vidid))
+                    if thumb_on
+                    else None
+                )
                 run = await send_now_playing_rich(
                     nand,
                     chat_id,

@@ -123,6 +123,27 @@ async def with_autoplay_status(text: str, chat_id: int) -> str:
     return text
 
 
+_SMALL_CAPS = dict(
+    zip(
+        "abcdefghijklmnopqrstuvwxyz",
+        [
+            "ᴀ", "ʙ", "ᴄ", "ᴅ", "ᴇ", "ғ", "ɢ", "ʜ", "ɪ", "ᴊ", "ᴋ", "ʟ", "ᴍ",
+            "ɴ", "ᴏ", "ᴘ", "ᴏ̨", "ʀ", "s", "ᴛ", "ᴜ", "ᴠ", "ᴡ", "x", "ʏ", "ᴢ",
+        ],
+    )
+)
+
+
+def small_caps(text):
+    def convert(match):
+        word = match.group(0)
+        if word == "II":
+            return word
+        return "".join(_SMALL_CAPS[char.lower()] for char in word)
+
+    return re.sub(r"[A-Za-z]+", convert, str(text))
+
+
 def searching_text(_, channel=None, query=None):
     text = _["play_2"].format(channel) if channel else _["play_1"]
     if query:

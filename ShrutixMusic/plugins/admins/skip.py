@@ -131,7 +131,7 @@ async def skip(cli, message: Message, _, chat_id):
             img,
             _["stream_1"].format(
                 f"https://t.me/{nand.username}?start=info_{videoid}",
-                title[:23],
+                title,
                 check[0]["dur"],
                 user,
             ),
@@ -165,7 +165,7 @@ async def skip(cli, message: Message, _, chat_id):
             img,
             _["stream_1"].format(
                 f"https://t.me/{nand.username}?start=info_{videoid}",
-                title[:23],
+                title,
                 check[0]["dur"],
                 user,
             ),
@@ -210,7 +210,7 @@ async def skip(cli, message: Message, _, chat_id):
                 if str(streamtype) == "audio"
                 else config.TELEGRAM_VIDEO_URL,
                 _["stream_1"].format(
-                    config.SUPPORT_CHAT, title[:23], check[0]["dur"], user
+                    config.SUPPORT_CHAT, title, check[0]["dur"], user
                 ),
             )
             db[chat_id][0]["mystic"] = run
@@ -224,7 +224,7 @@ async def skip(cli, message: Message, _, chat_id):
                 if str(streamtype) == "audio"
                 else config.TELEGRAM_VIDEO_URL,
                 _["stream_1"].format(
-                    config.SUPPORT_CHAT, title[:23], check[0]["dur"], user
+                    config.SUPPORT_CHAT, title, check[0]["dur"], user
                 ),
             )
             db[chat_id][0]["mystic"] = run
@@ -238,7 +238,7 @@ async def skip(cli, message: Message, _, chat_id):
                 img,
                 _["stream_1"].format(
                     f"https://t.me/{nand.username}?start=info_{videoid}",
-                    title[:23],
+                    title,
                     check[0]["dur"],
                     user,
                 ),
