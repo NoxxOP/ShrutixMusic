@@ -1,4 +1,5 @@
 from pyrogram.enums import ParseMode
+from pyrogram.types import LinkPreviewOptions
 
 from ShrutixMusic import nand
 from ShrutixMusic.utils.database import is_on_off
@@ -26,6 +27,7 @@ async def play_logs(message, streamtype):
                     chat_id=LOGGER_ID,
                     text=logger_text,
                     parse_mode=ParseMode.HTML,
+                    link_preview_options=LinkPreviewOptions(is_disabled=True),
                 )
             except:
                 pass
@@ -60,6 +62,7 @@ async def autoplay_logs(chat_id, title, video_id, previous_title, video=False):
             chat_id=LOGGER_ID,
             text=logger_text,
             parse_mode=ParseMode.HTML,
+            link_preview_options=LinkPreviewOptions(is_disabled=True),
         )
     except:
         pass

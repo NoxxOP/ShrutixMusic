@@ -29,11 +29,6 @@ def AdminRightsCheck(mystic):
                 )
 
         try:
-            await message.delete()
-        except:
-            pass
-
-        try:
             language = await get_lang(message.chat.id)
             _ = get_string(language)
         except:
@@ -126,11 +121,6 @@ def AdminRightsCheckAnyTime(mystic):
                 )
 
         try:
-            await message.delete()
-        except:
-            pass
-
-        try:
             language = await get_lang(message.chat.id)
             _ = get_string(language)
         except:
@@ -179,11 +169,6 @@ def AdminActual(mystic):
                 return await message.reply_text(
                     text=f"{nand.mention} ɪs ᴜɴᴅᴇʀ ᴍᴀɪɴᴛᴇɴᴀɴᴄᴇ, ᴠɪsɪᴛ <a href={SUPPORT_CHAT}>sᴜᴘᴘᴏʀᴛ ᴄʜᴀᴛ</a> ғᴏʀ ᴋɴᴏᴡɪɴɢ ᴛʜᴇ ʀᴇᴀsᴏɴ.",
                 )
-
-        try:
-            await message.delete()
-        except:
-            pass
 
         try:
             language = await get_lang(message.chat.id)

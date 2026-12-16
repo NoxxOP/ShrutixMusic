@@ -6,13 +6,19 @@ from pyrogram import enums, errors, types
 
 from ShrutixMusic.logging import LOGGER
 from ShrutixMusic.misc import db
-from ShrutixMusic.utils.database import get_lang, is_autoplay, is_thumb_enabled
+from ShrutixMusic.utils.database import (
+    get_lang,
+    is_autoplay,
+    is_clean_mode,
+    is_thumb_enabled,
+)
 from ShrutixMusic.utils.formatters import seconds_to_min, small_caps, time_to_seconds
 from strings import get_string
 
 _TAG_RE = re.compile(r"<(/?)(b|a|code)(?:\s+href=([^>]+))?>", re.IGNORECASE)
 
 _consumed = set()
+_last_now_playing = {}
 
 _FORBIDDEN = (errors.ChatSendPhotosForbidden, errors.ChatSendMediaForbidden)
 
@@ -420,6 +426,21 @@ async def deliver_rich(client, target_chat_id, blocks, replace=None):
     return result
 
 
+async def _retire_previous(target_chat_id, new_message):
+    if new_message is None:
+        return
+    previous = _last_now_playing.get(target_chat_id)
+    _last_now_playing[target_chat_id] = new_message
+    if previous is None or _message_key(previous) == _message_key(new_message):
+        return
+    if not await is_clean_mode(target_chat_id):
+        return
+    try:
+        await previous.delete()
+    except Exception:
+        pass
+
+
 async def release_mystic(mystic):
     if mystic is None:
         return
@@ -446,6 +467,7 @@ async def send_now_playing_rich(
         ),
         lambda blocks: _deliver(client, target_chat_id, blocks, replace),
     )
+    await _retire_previous(target_chat_id, msg)
     if db.get(chat_id):
         db[chat_id][0]["np_photo"] = photo
         db[chat_id][0]["np_caption"] = caption_html

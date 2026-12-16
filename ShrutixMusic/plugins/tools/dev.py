@@ -46,7 +46,7 @@ async def executor(client: nand, message: Message):
     try:
         cmd = message.text.split(" ", maxsplit=1)[1]
     except IndexError:
-        return await message.delete()
+        return
     t1 = time()
     old_stderr = sys.stderr
     old_stdout = sys.stdout
@@ -92,7 +92,6 @@ async def executor(client: nand, message: Message):
             quote=False,
             reply_markup=keyboard,
         )
-        await message.delete()
         os.remove(filename)
     else:
         t2 = time()
@@ -236,7 +235,7 @@ async def maintenance_executor(client: nand, message: Message):
     try:
         cmd = message.text.split(" ", maxsplit=1)[1]
     except IndexError:
-        return await message.delete()
+        return
     t1 = time()
     old_stderr = sys.stderr
     old_stdout = sys.stdout
@@ -282,7 +281,6 @@ async def maintenance_executor(client: nand, message: Message):
             quote=False,
             reply_markup=keyboard,
         )
-        await message.delete()
         os.remove(filename)
     else:
         t2 = time()

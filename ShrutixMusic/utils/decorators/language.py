@@ -16,11 +16,6 @@ def language(mystic):
                     text=f"{nand.mention} ɪs ᴜɴᴅᴇʀ ᴍᴀɪɴᴛᴇɴᴀɴᴄᴇ, ᴠɪsɪᴛ <a href={SUPPORT_CHAT}>sᴜᴘᴘᴏʀᴛ ᴄʜᴀᴛ</a> ғᴏʀ ᴋɴᴏᴡɪɴɢ ᴛʜᴇ ʀᴇᴀsᴏɴ.",
                 )
         try:
-            await message.delete()
-        except:
-            pass
-
-        try:
             language = await get_lang(message.chat.id)
             language = get_string(language)
         except:

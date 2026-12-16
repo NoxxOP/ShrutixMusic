@@ -145,14 +145,17 @@ def small_caps(text):
 
 
 def searching_text(_, channel=None, query=None):
-    text = _["play_2"].format(channel) if channel else _["play_1"]
-    if query:
-        query = " ".join(str(query).replace("-v", " ").split())
-        if query:
-            if len(query) > 60:
-                query = query[:57] + "..."
-            text += f"\n\n<b>»</b> <code>{html.escape(query)}</code>"
-    return text
+    clean = " ".join(str(query or "").replace("-v", " ").split())
+    if len(clean) > 45:
+        clean = clean[:42] + "..."
+    if channel:
+        text = _["play_2"].format(channel)
+        if clean:
+            text += f"\n\n<b>»</b> <code>{html.escape(clean)}</code>"
+        return text
+    if clean:
+        return _["play_1_query"].format(html.escape(clean))
+    return _["play_1"]
 
 
 def check_duration(file_path):

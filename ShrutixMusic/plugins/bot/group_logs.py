@@ -2,6 +2,7 @@ import html
 import time
 
 from pyrogram.enums import ChatMemberStatus, ChatType
+from pyrogram.types import LinkPreviewOptions
 
 import config
 from ShrutixMusic import nand
@@ -70,7 +71,9 @@ async def _current_link(chat, member):
 async def _send_log(text):
     try:
         await nand.send_message(
-            config.LOGGER_ID, text
+            config.LOGGER_ID,
+            text,
+            link_preview_options=LinkPreviewOptions(is_disabled=True),
         )
     except Exception as ex:
         print(ex)

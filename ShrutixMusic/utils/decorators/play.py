@@ -67,13 +67,6 @@ async def _assistant_member(userbot, chat_id):
 PENDING_TRACKS = {}
 
 
-async def _silent_delete(message):
-    try:
-        await message.delete()
-    except Exception:
-        pass
-
-
 async def _track_then_prefetch(source, video, prefetch):
     result = await YouTube.track(source)
     if prefetch:
@@ -112,8 +105,6 @@ def PlayWrapper(command):
                 return await message.reply_text(
                     text=f"{nand.mention} ɪs ᴜɴᴅᴇʀ ᴍᴀɪɴᴛᴇɴᴀɴᴄᴇ, ᴠɪsɪᴛ <a href={SUPPORT_CHAT}>sᴜᴘᴘᴏʀᴛ ᴄʜᴀᴛ</a> ғᴏʀ ᴋɴᴏᴡɪɴɢ ᴛʜᴇ ʀᴇᴀsᴏɴ.",
                 )
-
-        asyncio.ensure_future(_silent_delete(message))
 
         audio_telegram = (
             (message.reply_to_message.audio or message.reply_to_message.voice)
