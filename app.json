@@ -66,6 +66,11 @@
       "description": "Get API key from Telegram bot @SHRUTIAPIBOT",
       "value": "",
       "required": true
+    },
+    "DEFAULT_THUMBNAIL": {
+      "description": "Enable thumbnails by default in groups (True/False)",
+      "value": "False",
+      "required": false
     }
   },
   "buildpacks": [

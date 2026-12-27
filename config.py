@@ -36,8 +36,6 @@ UPSTREAM_BRANCH = getenv("UPSTREAM_BRANCH", "main")
 
 GIT_TOKEN = getenv("GIT_TOKEN")
 
-# Get API Key from @SHRUTIAPIBOT
-
 SUPPORT_CHANNEL = getenv(
     "SUPPORT_CHANNEL",
     "https://t.me/ShrutiBots"
@@ -50,6 +48,11 @@ SUPPORT_CHAT = getenv(
 
 AUTO_LEAVING_ASSISTANT = getenv(
     "AUTO_LEAVING_ASSISTANT",
+    "False"
+).lower() == "true"
+
+DEFAULT_THUMBNAIL = getenv(
+    "DEFAULT_THUMBNAIL",
     "False"
 ).lower() == "true"
 

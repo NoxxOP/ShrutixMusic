@@ -111,8 +111,6 @@ def AdminRightsCheck(mystic):
 
 
 def AdminRightsCheckAnyTime(mystic):
-    """Same as AdminRightsCheck but does not require an active stream in the chat."""
-
     async def wrapper(client, message):
         if await is_maintenance() is False:
             if message.from_user.id not in SUDOERS:

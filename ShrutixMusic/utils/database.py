@@ -1,6 +1,7 @@
 import random
 from typing import Dict, List, Union
 
+import config
 from ShrutixMusic import userbot
 from ShrutixMusic.core.mongo import mongodb
 
@@ -219,20 +220,30 @@ async def is_thumb_enabled(chat_id: int) -> bool:
     try:
         doc = await thumbondb.find_one({"chat_id": chat_id})
     except Exception:
-        return False
-    thumbon[chat_id] = bool(doc)
-    return bool(doc)
+        return config.DEFAULT_THUMBNAIL
+    if doc is None:
+        value = config.DEFAULT_THUMBNAIL
+    else:
+        value = bool(doc.get("enabled", True))
+    thumbon[chat_id] = value
+    return value
 
 
 async def thumb_on(chat_id: int):
     await thumbondb.update_one(
-        {"chat_id": chat_id}, {"$set": {"chat_id": chat_id}}, upsert=True
+        {"chat_id": chat_id},
+        {"$set": {"chat_id": chat_id, "enabled": True}},
+        upsert=True,
     )
     thumbon[chat_id] = True
 
 
 async def thumb_off(chat_id: int):
-    await thumbondb.delete_one({"chat_id": chat_id})
+    await thumbondb.update_one(
+        {"chat_id": chat_id},
+        {"$set": {"chat_id": chat_id, "enabled": False}},
+        upsert=True,
+    )
     thumbon[chat_id] = False
 
 

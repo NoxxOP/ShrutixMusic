@@ -30,7 +30,6 @@ def get_readable_time(seconds: int) -> str:
 
 
 def convert_bytes(size: float) -> str:
-    """humanize size"""
     if not size:
         return ""
     power = 1024
